@@ -1,0 +1,227 @@
+{# index.html
+   Home page — converted from Project 1 index.html.
+   Includes: keyword search, price/type/feature filters, pagination (6/page).
+#}
+{% extends 'base.html' %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+{% set fallback_img = url_for('static', filename='img/house1.jpg') %}
+
+<!-- HERO SECTION -->
+<header class="hero-section text-center">
+    <div class="container">
+        <h1 class="display-5 fw-bold">Live Greener, Live Better</h1>
+        <p class="lead text-muted">
+            Browse Australia's most sustainable rental homes — solar-powered, water-smart, and built for responsible living.
+        </p>
+    </div>
+</header>
+
+<!-- FILTER BAR -->
+<section class="container mb-4">
+    <div class="filter-bar">
+        <form method="GET" action="{{ url_for('main.index') }}">
+            <div class="row g-3 align-items-end">
+
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Search</label>
+                    <input type="text" name="keyword" class="form-control"
+                           placeholder="Title, address, city or description..."
+                           value="{{ keyword or '' }}">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Min $/week</label>
+                    <input type="number" name="min_price" class="form-control"
+                           placeholder="e.g. 400" value="{{ min_price or '' }}" min="0">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Max $/week</label>
+                    <input type="number" name="max_price" class="form-control"
+                           placeholder="e.g. 1000" value="{{ max_price or '' }}" min="0">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Type</label>
+                    <select name="property_type" class="form-select">
+                        <option value="">All Types</option>
+                        {% for pt in property_types %}
+                        <option value="{{ pt }}" {% if selected_type == pt %}selected{% endif %}>{{ pt }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-2 d-grid">
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-search me-1"></i>Search
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Feature checkboxes -->
+            <div class="mt-3">
+                <p class="small fw-semibold mb-2">Filter by Sustainable Features:</p>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for feature in all_features %}
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox"
+                               name="features" value="{{ feature.id }}"
+                               id="feat_{{ feature.id }}"
+                               {% if feature.id in selected_features %}checked{% endif %}>
+                        <label class="form-check-label small" for="feat_{{ feature.id }}">
+                            {{ feature.name }}
+                        </label>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if keyword or min_price or max_price or selected_type or selected_features %}
+            <div class="mt-2">
+                <a href="{{ url_for('main.index') }}" class="small text-muted">
+                    <i class="bi bi-x-circle me-1"></i>Clear all filters
+                </a>
+            </div>
+            {% endif %}
+
+        </form>
+    </div>
+</section>
+
+<!-- PROPERTY GRID -->
+<main class="container mb-5">
+
+    <p class="text-muted small mb-3">
+        Showing <strong>{{ pagination.total }}</strong>
+        propert{{ 'y' if pagination.total == 1 else 'ies' }}
+        {% if pagination.pages > 1 %}
+        — page <strong>{{ pagination.page }}</strong> of <strong>{{ pagination.pages }}</strong>
+        {% endif %}
+    </p>
+
+    {% if properties %}
+    <div class="row g-4">
+        {% for prop in properties %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <a href="{{ url_for('main.property_details', property_id=prop.id) }}">
+                    <img src="{{ url_for('static', filename=prop.main_image_url) }}"
+                         class="card-img-top"
+                         alt="{{ prop.title }} property image"
+                         onerror="this.onerror=null;this.src='{{ fallback_img }}'">
+                </a>
+
+                <div class="card-body d-flex flex-column">
+                    <h5 class="fw-bold mb-1">
+                        <a href="{{ url_for('main.property_details', property_id=prop.id) }}"
+                           class="text-decoration-none text-dark">
+                            {{ prop.title }}
+                        </a>
+                    </h5>
+                    <p class="text-muted small mb-2">
+                        <i class="bi bi-geo-alt me-1"></i>{{ prop.address }}, {{ prop.city }}, {{ prop.state }}
+                    </p>
+
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        {% if prop.bedrooms %}
+                        <span class="badge bg-light text-dark border">{{ prop.bedrooms }} Bed</span>
+                        {% endif %}
+                        <span class="badge bg-light text-dark border">{{ prop.bathrooms }} Bath</span>
+                        {% if prop.car_spaces %}
+                        <span class="badge bg-light text-dark border">{{ prop.car_spaces }} Car</span>
+                        {% endif %}
+                        <span class="badge bg-light text-dark border">
+                            <i class="bi bi-leaf-fill text-success me-1"></i>Eco: {{ prop.eco_score }}
+                        </span>
+                    </div>
+
+                    {% if prop.feature_names %}
+                    <div class="d-flex flex-wrap gap-1 mb-3">
+                        {% for fn in prop.feature_names[:3] %}
+                        <span class="badge bg-success-subtle text-success border">{{ fn }}</span>
+                        {% endfor %}
+                        {% if prop.feature_names | length > 3 %}
+                        <span class="badge bg-light text-muted border">+{{ prop.feature_names | length - 3 }} more</span>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <p class="fw-bold text-success mb-0">${{ prop.price_per_week }}/week</p>
+                        <a href="{{ url_for('main.property_details', property_id=prop.id) }}"
+                           class="btn btn-outline-success btn-sm">
+                            View Details
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- PAGINATION CONTROLS                                           -->
+    <!-- Preserves all active filters when navigating between pages.  -->
+    <!-- ============================================================ -->
+    {% if pagination.pages > 1 %}
+    <nav aria-label="Property pagination" class="mt-5">
+        <ul class="pagination justify-content-center">
+
+            <!-- Previous -->
+            <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                <a class="page-link"
+                   href="{{ url_for('main.index', page=pagination.prev_num,
+                             keyword=keyword, min_price=min_price,
+                             max_price=max_price, property_type=selected_type) }}">
+                    <i class="bi bi-chevron-left"></i> Previous
+                </a>
+            </li>
+
+            <!-- Page numbers -->
+            {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                {% if p %}
+                <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                    <a class="page-link"
+                       href="{{ url_for('main.index', page=p,
+                                 keyword=keyword, min_price=min_price,
+                                 max_price=max_price, property_type=selected_type) }}">
+                        {{ p }}
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled"><span class="page-link">…</span></li>
+                {% endif %}
+            {% endfor %}
+
+            <!-- Next -->
+            <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                <a class="page-link"
+                   href="{{ url_for('main.index', page=pagination.next_num,
+                             keyword=keyword, min_price=min_price,
+                             max_price=max_price, property_type=selected_type) }}">
+                    Next <i class="bi bi-chevron-right"></i>
+                </a>
+            </li>
+
+        </ul>
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <!-- Empty state -->
+    <div class="text-center py-5">
+        <i class="bi bi-house-slash display-3 text-muted"></i>
+        <h4 class="mt-3 fw-bold">No properties found</h4>
+        <p class="text-muted">Try adjusting your search filters or
+            <a href="{{ url_for('main.index') }}">browse all listings</a>.
+        </p>
+    </div>
+    {% endif %}
+
+</main>
+
+{% endblock %}

@@ -1,0 +1,161 @@
+{# add_edit_property.html
+   Shared template for adding and editing a property listing.
+   Used by both landlords (own properties) and admins (all properties).
+#}
+{% extends 'base.html' %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<main class="container py-4 mb-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="fw-bold mb-0">{{ title }}</h2>
+                <a href="{{ url_for('main.property_listings') }}"
+                   class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left me-1"></i>Back to Listings
+                </a>
+            </div>
+
+            <div class="card p-4">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+
+                    <!-- Basic information -->
+                    <h5 class="fw-semibold mb-3">Basic Information</h5>
+                    <div class="row g-3 mb-4">
+
+                        <div class="col-12">
+                            {{ form.title.label(class='form-label small fw-semibold') }}
+                            {{ form.title(class='form-control') }}
+                            {% for e in form.title.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                        </div>
+
+                        <div class="col-12">
+                            {{ form.description.label(class='form-label small fw-semibold') }}
+                            {{ form.description(class='form-control', rows=4) }}
+                        </div>
+
+                        <div class="col-md-6">
+                            {{ form.address.label(class='form-label small fw-semibold') }}
+                            {{ form.address(class='form-control', placeholder='e.g. 12 Green Street') }}
+                            {% for e in form.address.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                        </div>
+
+                        <div class="col-md-4">
+                            {{ form.city.label(class='form-label small fw-semibold') }}
+                            {{ form.city(class='form-control', placeholder='e.g. Sydney') }}
+                            {% for e in form.city.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                        </div>
+
+                        <div class="col-md-2">
+                            {{ form.state.label(class='form-label small fw-semibold') }}
+                            {{ form.state(class='form-control', placeholder='NSW') }}
+                            {% for e in form.state.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                        </div>
+
+                    </div>
+
+                    <!-- Property details -->
+                    <h5 class="fw-semibold mb-3">Property Details</h5>
+                    <div class="row g-3 mb-4">
+
+                        <div class="col-md-4">
+                            {{ form.price_per_week.label(class='form-label small fw-semibold') }}
+                            {{ form.price_per_week(class='form-control') }}
+                            {% for e in form.price_per_week.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                        </div>
+
+                        <div class="col-md-2">
+                            {{ form.bedrooms.label(class='form-label small fw-semibold') }}
+                            {{ form.bedrooms(class='form-control') }}
+                        </div>
+
+                        <div class="col-md-2">
+                            {{ form.bathrooms.label(class='form-label small fw-semibold') }}
+                            {{ form.bathrooms(class='form-control') }}
+                        </div>
+
+                        <div class="col-md-2">
+                            {{ form.car_spaces.label(class='form-label small fw-semibold') }}
+                            {{ form.car_spaces(class='form-control') }}
+                        </div>
+
+                        <div class="col-md-2">
+                            {{ form.eco_score.label(class='form-label small fw-semibold') }}
+                            {{ form.eco_score(class='form-control') }}
+                        </div>
+
+                        <div class="col-md-4">
+                            {{ form.property_type.label(class='form-label small fw-semibold') }}
+                            {{ form.property_type(class='form-select') }}
+                        </div>
+
+                        <div class="col-md-4">
+                            {{ form.lease_term.label(class='form-label small fw-semibold') }}
+                            {{ form.lease_term(class='form-control', placeholder='e.g. 12 months') }}
+                        </div>
+
+                        <div class="col-md-2">
+                            {{ form.energy_rating.label(class='form-label small fw-semibold') }}
+                            {{ form.energy_rating(class='form-select') }}
+                        </div>
+
+                        <div class="col-md-2 d-flex align-items-end">
+                            <div class="form-check">
+                                {{ form.pets_allowed(class='form-check-input') }}
+                                {{ form.pets_allowed.label(class='form-check-label small fw-semibold') }}
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            {{ form.availability.label(class='form-label small fw-semibold') }}
+                            {{ form.availability(class='form-control') }}
+                        </div>
+
+                    </div>
+
+                    <!-- Media / documents -->
+                    <h5 class="fw-semibold mb-3">Images & Documents</h5>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            {{ form.main_image_url.label(class='form-label small fw-semibold') }}
+                            {{ form.main_image_url(class='form-control', placeholder='img/house1.jpg') }}
+                            <small class="text-muted">Relative to static/</small>
+                        </div>
+                        <div class="col-md-4">
+                            {{ form.agreement_doc.label(class='form-label small fw-semibold') }}
+                            {{ form.agreement_doc(class='form-control', placeholder='docs/rental_agreement.pdf') }}
+                        </div>
+                        <div class="col-md-4">
+                            {{ form.energy_cert_doc.label(class='form-label small fw-semibold') }}
+                            {{ form.energy_cert_doc(class='form-control', placeholder='docs/energy_cert.pdf') }}
+                        </div>
+                    </div>
+
+                    <!-- Sustainable features -->
+                    <h5 class="fw-semibold mb-3">Sustainable Features</h5>
+                    <div class="row g-2 mb-4">
+                        {% for subfield in form.features %}
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                {{ subfield(class='form-check-input') }}
+                                {{ subfield.label(class='form-check-label small') }}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    {{ form.submit(class='btn btn-success px-4') }}
+                    <a href="{{ url_for('main.property_listings') }}"
+                       class="btn btn-outline-secondary ms-2">Cancel</a>
+
+                </form>
+            </div>
+
+        </div>
+    </div>
+</main>
+{% endblock %}

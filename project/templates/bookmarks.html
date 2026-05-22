@@ -1,0 +1,188 @@
+{# bookmarks.html
+   Saved / bookmarked properties — converted from Project 1 bookmarks.html.
+   Access: Tenant only.
+   Shows: saved properties with personal notes and a recent-activity summary.
+#}
+{% extends 'base.html' %}
+
+{% block title %}Saved Homes{% endblock %}
+
+{% block content %}
+{% set fallback_img = url_for('static', filename='img/house1.jpg') %}
+
+<!-- PAGE HEADER -->
+<header class="container mt-4 mb-4">
+    <h1 class="h3 fw-bold mb-1">My Saved Properties</h1>
+    <p class="text-muted small mb-0">
+        Compare your bookmarked eco-friendly homes and review your personal notes.
+    </p>
+</header>
+
+<main class="container mb-5">
+    <div class="row g-4">
+
+        <!-- ============================================================ -->
+        <!-- LEFT: Bookmarked properties                                    -->
+        <!-- ============================================================ -->
+        <div class="col-lg-8">
+
+            {% if saved %}
+            <div class="row g-4">
+                {% for bm in saved %}
+                <div class="col-md-6">
+                    <div class="card p-3 saved-property-card h-100">
+                        <div class="row g-3 align-items-start">
+
+                            <!-- Property image -->
+                            <div class="col-sm-5">
+                                <img src="{{ url_for('static', filename=bm.property.main_image_url) }}"
+                                     class="saved-property-img"
+                                     alt="{{ bm.property.title }}"
+                                     onerror="this.onerror=null;this.src='{{ fallback_img }}'">
+                            </div>
+
+                            <!-- Property info and forms -->
+                            <div class="col-sm-7">
+                                <div class="saved-property-content">
+                                    <div>
+                                        <h5 class="fw-bold mb-1">{{ bm.property.title }}</h5>
+                                        <p class="text-muted small mb-2">
+                                            {{ bm.property.address }}, {{ bm.property.city }}
+                                        </p>
+
+                                        <!-- Badges -->
+                                        <div class="d-flex flex-wrap gap-1 mb-2">
+                                            {% if bm.property.bedrooms %}
+                                            <span class="badge bg-light text-dark border">{{ bm.property.bedrooms }} Bed</span>
+                                            {% endif %}
+                                            <span class="badge bg-light text-dark border">{{ bm.property.bathrooms }} Bath</span>
+                                            <span class="badge bg-light text-dark border">
+                                                Eco: {{ bm.property.eco_score }}
+                                            </span>
+                                        </div>
+
+                                        <p class="fw-bold text-success mb-2">${{ bm.property.price_per_week }}/week</p>
+
+                                        <!-- Personal note display -->
+                                        <div class="bg-light rounded p-2 mb-3">
+                                            <p class="small fw-semibold mb-1">My Notes</p>
+                                            <p class="small text-muted mb-0" id="note-text-{{ bm.id }}">
+                                                {{ bm.personal_note or 'No note yet.' }}
+                                            </p>
+                                        </div>
+
+                                        <!-- Edit note inline form (toggled by JS) -->
+                                        <div id="note-form-{{ bm.id }}" style="display:none;">
+                                            <form method="POST"
+                                                  action="{{ url_for('main.edit_bookmark_note', bookmark_id=bm.id) }}">
+                                                {{ note_forms[bm.id].hidden_tag() }}
+                                                {{ note_forms[bm.id].personal_note(
+                                                    class='form-control form-control-sm mb-2',
+                                                    rows=3,
+                                                    value=bm.personal_note or '') }}
+                                                <button type="submit" class="btn btn-success btn-sm me-1">Save</button>
+                                                <button type="button"
+                                                        class="btn btn-secondary btn-sm"
+                                                        onclick="toggleNoteForm({{ bm.id }})">Cancel</button>
+                                            </form>
+                                        </div>
+                                    </div>
+
+                                    <!-- Action buttons -->
+                                    <div class="d-flex flex-wrap gap-2 mt-2">
+                                        <a href="{{ url_for('main.property_details', property_id=bm.property.id) }}"
+                                           class="btn btn-success btn-sm">View Details</a>
+                                        <button class="btn btn-outline-success btn-sm"
+                                                onclick="toggleNoteForm({{ bm.id }})">
+                                            Edit Note
+                                        </button>
+                                        <!-- Remove bookmark -->
+                                        <form method="POST"
+                                              action="{{ url_for('main.remove_bookmark', bookmark_id=bm.id) }}"
+                                              class="d-inline"
+                                              onsubmit="return confirm('Remove this bookmark?')">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-outline-secondary btn-sm">
+                                                Remove
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            {% else %}
+            <!-- Empty state -->
+            <div class="text-center py-5">
+                <i class="bi bi-bookmark-x display-3 text-muted"></i>
+                <h4 class="mt-3 fw-bold">No saved properties yet</h4>
+                <p class="text-muted">Browse listings and click Bookmark to save your favourites.</p>
+                <a href="{{ url_for('main.index') }}" class="btn btn-success mt-2">Browse Properties</a>
+            </div>
+            {% endif %}
+
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- RIGHT: Recent activity summary (last 5 enquiries)             -->
+        <!-- ============================================================ -->
+        <div class="col-lg-4">
+            <div class="card p-3">
+                <h5 class="fw-bold mb-3">
+                    <i class="bi bi-clock-history me-2 text-success"></i>Recent Enquiries
+                </h5>
+
+                {% if recent_enquiries %}
+                <ul class="list-group list-group-flush">
+                    {% for enq in recent_enquiries %}
+                    <li class="list-group-item px-0">
+                        <p class="small fw-semibold mb-0">{{ enq.property.title }}</p>
+                        <p class="small text-muted mb-1">{{ enq.message[:60] }}{% if enq.message|length > 60 %}…{% endif %}</p>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="badge
+                                {% if enq.status == 'new' %}bg-warning text-dark
+                                {% elif enq.status == 'responded' %}bg-success
+                                {% else %}bg-secondary{% endif %}">
+                                {{ enq.status | capitalize }}
+                            </span>
+                            <span class="small text-muted">
+                                {{ enq.created_at.strftime('%d %b %Y') }}
+                            </span>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted small">You haven't sent any enquiries yet.</p>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/**
+ * Toggle the inline note-edit form for a bookmark.
+ * Hides the static note text and shows the form, or vice versa.
+ */
+function toggleNoteForm(bookmarkId) {
+    const noteText = document.getElementById('note-text-' + bookmarkId);
+    const noteForm = document.getElementById('note-form-' + bookmarkId);
+    if (noteForm.style.display === 'none') {
+        noteForm.style.display = 'block';
+        noteText.style.display = 'none';
+    } else {
+        noteForm.style.display = 'none';
+        noteText.style.display = 'block';
+    }
+}
+</script>
+{% endblock %}

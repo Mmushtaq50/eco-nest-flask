@@ -1,0 +1,244 @@
+{# property_listings.html
+   Property management dashboard — converted from Project 1 listings.html.
+   Access: Landlord (own properties) and Admin (all properties).
+   Features: edit, delete, add, enquiry status update, offer status update.
+   Admin also has an inline link to the User Management page.
+#}
+{% extends 'base.html' %}
+
+{% block title %}My Listings{% endblock %}
+
+{% block content %}
+{% set fallback_img = url_for('static', filename='img/house1.jpg') %}
+
+<!-- PAGE HEADER -->
+<header class="container mt-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h1 class="h3 fw-bold mb-1">
+                {% if current_user.is_admin %}All Property Listings{% else %}My Listed Properties{% endif %}
+            </h1>
+            <p class="text-muted small mb-0">
+                Manage listings, respond to tenant enquiries, and review offers.
+            </p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('main.add_property') }}" class="btn btn-success">
+                <i class="bi bi-plus-circle me-1"></i>Add New Property
+            </a>
+            {% if current_user.is_admin %}
+            <a href="{{ url_for('main.admin_users') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-people me-1"></i>Manage Users
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</header>
+
+<!-- LISTINGS -->
+<main class="container mb-5">
+
+    {% if properties %}
+    <div class="row g-4">
+        {% for prop in properties %}
+        <div class="col-12">
+            <div class="card p-3">
+                <div class="row align-items-start g-3">
+
+                    <!-- Property image -->
+                    <div class="col-md-3">
+                        <img src="{{ url_for('static', filename=prop.main_image_url) }}"
+                             class="img-fluid rounded"
+                             alt="{{ prop.title }}"
+                             onerror="this.onerror=null;this.src='{{ fallback_img }}'">
+                    </div>
+
+                    <!-- Property details -->
+                    <div class="col-md-5">
+                        <h5 class="fw-bold mb-1">
+                            <a href="{{ url_for('main.property_details', property_id=prop.id) }}"
+                               class="text-decoration-none text-dark">
+                                {{ prop.title }}
+                            </a>
+                        </h5>
+                        <p class="text-muted small mb-2">
+                            <i class="bi bi-geo-alt me-1"></i>{{ prop.address }}, {{ prop.city }}, {{ prop.state }}
+                        </p>
+
+                        <!-- Spec badges -->
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            {% if prop.bedrooms %}
+                            <span class="badge bg-light text-dark border">{{ prop.bedrooms }} Bed</span>
+                            {% endif %}
+                            <span class="badge bg-light text-dark border">{{ prop.bathrooms }} Bath</span>
+                            {% if prop.car_spaces %}
+                            <span class="badge bg-light text-dark border">{{ prop.car_spaces }} Car</span>
+                            {% endif %}
+                        </div>
+
+                        <!-- Feature badges -->
+                        <div class="d-flex flex-wrap gap-1 mb-2">
+                            {% for fn in prop.feature_names[:3] %}
+                            <span class="badge bg-success-subtle text-success border">{{ fn }}</span>
+                            {% endfor %}
+                            <span class="badge bg-light text-dark border">
+                                Eco-Score: {{ prop.eco_score }}
+                            </span>
+                        </div>
+
+                        <p class="fw-bold text-success mb-0">${{ prop.price_per_week }}/week</p>
+
+                        {% if current_user.is_admin %}
+                        <p class="text-muted small mt-1 mb-0">
+                            Landlord: {{ prop.landlord.full_name }}
+                        </p>
+                        {% endif %}
+                    </div>
+
+                    <!-- Actions column -->
+                    <div class="col-md-4">
+
+                        <!-- Enquiry summary -->
+                        {% set new_enquiries = prop.enquiries.filter_by(status='new').count() %}
+                        {% if new_enquiries > 0 %}
+                        <p class="text-danger small fw-semibold mb-1">
+                            <i class="bi bi-envelope me-1"></i>{{ new_enquiries }} New Enquir{{ 'y' if new_enquiries == 1 else 'ies' }}
+                        </p>
+                        {% else %}
+                        <p class="text-muted small fw-semibold mb-1">No new enquiries</p>
+                        {% endif %}
+
+                        <!-- Edit / Delete / View buttons -->
+                        <div class="d-flex gap-2 flex-wrap mb-3">
+                            <a href="{{ url_for('main.edit_property', property_id=prop.id) }}"
+                               class="btn btn-outline-success btn-sm">
+                                <i class="bi bi-pencil me-1"></i>Edit
+                            </a>
+                            <!-- Delete confirmation modal trigger -->
+                            <button class="btn btn-outline-danger btn-sm"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#deleteModal{{ prop.id }}">
+                                <i class="bi bi-trash me-1"></i>Delete
+                            </button>
+                            <a href="{{ url_for('main.property_details', property_id=prop.id) }}"
+                               class="btn btn-success btn-sm">
+                                <i class="bi bi-eye me-1"></i>View
+                            </a>
+                        </div>
+
+                        <!-- ---- Enquiry status management ---- -->
+                        {% set enquiries = prop.enquiries.all() %}
+                        {% if enquiries %}
+                        <details class="mb-2">
+                            <summary class="small fw-semibold text-muted" style="cursor:pointer;">
+                                Enquiries ({{ enquiries | length }})
+                            </summary>
+                            <div class="mt-2">
+                                {% for enq in enquiries %}
+                                <div class="border rounded p-2 mb-2 small">
+                                    <p class="mb-1 text-muted">{{ enq.tenant.full_name }}:</p>
+                                    <p class="mb-2">{{ enq.message[:80] }}{% if enq.message|length > 80 %}…{% endif %}</p>
+                                    <form method="POST"
+                                          action="{{ url_for('main.update_enquiry_status', enquiry_id=enq.id) }}"
+                                          class="d-flex gap-2 align-items-center">
+                                        <input type="hidden" name="csrf_token"
+                                               value="{{ csrf_token() }}">
+                                        <select name="status" class="form-select form-select-sm" style="width:auto;">
+                                            <option value="new"       {% if enq.status == 'new' %}selected{% endif %}>New</option>
+                                            <option value="responded" {% if enq.status == 'responded' %}selected{% endif %}>Responded</option>
+                                            <option value="closed"    {% if enq.status == 'closed' %}selected{% endif %}>Closed</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">Update</button>
+                                    </form>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </details>
+                        {% endif %}
+
+                        <!-- ---- Offer status management ---- -->
+                        {% set offers = prop.offers.all() %}
+                        {% if offers %}
+                        <details>
+                            <summary class="small fw-semibold text-muted" style="cursor:pointer;">
+                                Offers ({{ offers | length }})
+                            </summary>
+                            <div class="mt-2">
+                                {% for offer in offers %}
+                                <div class="border rounded p-2 mb-2 small">
+                                    <p class="mb-1">
+                                        <strong>{{ offer.tenant.full_name }}</strong> — ${{ offer.proposed_rent }}/wk
+                                        {% if offer.move_in_date %}
+                                        (Move in: {{ offer.move_in_date.strftime('%d/%m/%Y') }})
+                                        {% endif %}
+                                    </p>
+                                    <form method="POST"
+                                          action="{{ url_for('main.update_offer_status', offer_id=offer.id) }}"
+                                          class="d-flex gap-2 align-items-center">
+                                        <input type="hidden" name="csrf_token"
+                                               value="{{ csrf_token() }}">
+                                        <select name="status" class="form-select form-select-sm" style="width:auto;">
+                                            <option value="pending"  {% if offer.status == 'pending' %}selected{% endif %}>Pending</option>
+                                            <option value="accepted" {% if offer.status == 'accepted' %}selected{% endif %}>Accepted</option>
+                                            <option value="rejected" {% if offer.status == 'rejected' %}selected{% endif %}>Rejected</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">Update</button>
+                                    </form>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </details>
+                        {% endif %}
+
+                    </div><!-- end actions -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ---- Delete Confirmation Modal ---- -->
+        <div class="modal fade" id="deleteModal{{ prop.id }}" tabindex="-1"
+             aria-labelledby="deleteModalLabel{{ prop.id }}" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="deleteModalLabel{{ prop.id }}">Confirm Deletion</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        Are you sure you want to delete <strong>{{ prop.title }}</strong>?
+                        This action cannot be undone and will remove all associated enquiries, offers, bookmarks, and inspection requests.
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <form method="POST"
+                              action="{{ url_for('main.delete_property', property_id=prop.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-danger">Delete</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% endfor %}
+    </div>
+
+    {% else %}
+    <!-- Empty state — improved message for landlords with no properties -->
+    <div class="text-center py-5">
+        <i class="bi bi-house-add display-3 text-muted"></i>
+        <h4 class="mt-3 fw-bold">
+            {% if current_user.is_admin %}No properties in the system yet.
+            {% else %}You haven't added any properties yet.{% endif %}
+        </h4>
+        <p class="text-muted">
+            Click <strong>'Add New Property'</strong> to create your first listing.
+        </p>
+        <a href="{{ url_for('main.add_property') }}" class="btn btn-success mt-2">
+            <i class="bi bi-plus-circle me-1"></i>Add New Property
+        </a>
+    </div>
+    {% endif %}
+
+</main>
+{% endblock %}

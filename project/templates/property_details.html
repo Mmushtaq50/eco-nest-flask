@@ -1,0 +1,301 @@
+{# property_details.html
+   Property detail page — converted from Project 1 property_details.html.
+   Tenant-only sections: bookmark, enquiry, offer, inspection forms.
+
+   BUG FIXES applied:
+   1. onerror attribute: nested url_for() inside onerror="..." used single quotes
+      that clash with Jinja2 string delimiters. Fixed by pre-computing the
+      fallback URL into a Jinja2 variable ({% set fallback %}) and using it.
+   2. placeholder='Anything you'd like…' — apostrophe inside single-quoted
+      Jinja2 string caused TemplateSyntaxError. Fixed by using double quotes
+      for the outer string:  placeholder="Anything you'd like…"
+#}
+{% extends 'base.html' %}
+
+{% block title %}{{ prop.title }}{% endblock %}
+
+{% block content %}
+{# Pre-compute fallback image URL once to avoid nested-quote issues in onerror #}
+{% set fallback_img = url_for('static', filename='img/house1.jpg') %}
+
+<main class="container mt-4 mb-5">
+    <div class="row g-5">
+
+        <!-- ========================================================= -->
+        <!-- LEFT COLUMN: Property content -->
+        <!-- ========================================================= -->
+        <div class="col-lg-8">
+
+            <!-- Header: title, address, eco-score -->
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+                <div>
+                    <h1 class="fw-bold mb-1">{{ prop.title }}</h1>
+                    <p class="text-muted mb-0">
+                        <i class="bi bi-geo-alt me-1"></i>
+                        {{ prop.address }}, {{ prop.city }}, {{ prop.state }}
+                    </p>
+                </div>
+                <div class="text-center border rounded px-3 py-2 bg-light">
+                    <p class="small text-muted mb-1">Eco-Score</p>
+                    <p class="fw-bold text-success mb-0">{{ prop.eco_score if prop.eco_score is not none else 'N/A' }} / 100</p>
+                </div>
+            </div>
+
+            <!-- Main image — FIX: use pre-computed fallback_img variable -->
+            <img src="{{ url_for('static', filename=prop.main_image_url) }}"
+                 class="img-fluid rounded mb-4"
+                 alt="{{ prop.title }} property image"
+                 onerror="this.onerror=null;this.src='{{ fallback_img }}'">
+
+            <!-- ---- About ---- -->
+            <section class="mb-4">
+                <h3 class="fw-bold mb-2">About this Property</h3>
+                <p class="text-muted">{{ prop.description or 'No description provided.' }}</p>
+            </section>
+
+            <!-- ---- Key Features ---- -->
+            <section class="mb-4">
+                <h3 class="fw-bold mb-3">Key Features</h3>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 bg-white">
+                            {% if prop.bedrooms is not none %}
+                            <p class="mb-1"><strong>Bedrooms:</strong> {{ prop.bedrooms }}</p>
+                            {% endif %}
+                            <p class="mb-1"><strong>Bathrooms:</strong> {{ prop.bathrooms or 1 }}</p>
+                            <p class="mb-1"><strong>Car Spaces:</strong> {{ prop.car_spaces or 0 }}</p>
+                            <p class="mb-0"><strong>Type:</strong> {{ prop.property_type or 'N/A' }}</p>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 bg-white">
+                            <p class="mb-1"><strong>Energy Rating:</strong> {{ prop.energy_rating or 'N/A' }}</p>
+                            <p class="mb-1">
+                                <strong>Pets:</strong>
+                                {{ 'Allowed on application' if prop.pets_allowed else 'Not allowed' }}
+                            </p>
+                            <p class="mb-1"><strong>Lease Term:</strong> {{ prop.lease_term or 'Negotiable' }}</p>
+                            <p class="mb-0">
+                                <strong>Available:</strong>
+                                {{ prop.availability.strftime('%d %B %Y') if prop.availability else 'Contact landlord' }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ---- Sustainable Features ---- -->
+            <section class="mb-4">
+                <h3 class="fw-bold mb-3">Sustainable Features</h3>
+                {% if prop.feature_names %}
+                <ul class="list-group">
+                    {% for fn in prop.feature_names %}
+                    <li class="list-group-item">
+                        <i class="bi bi-check-circle-fill text-success me-2"></i>{{ fn }}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted">No sustainable features listed.</p>
+                {% endif %}
+            </section>
+
+            <!-- ---- Documents ---- -->
+            <section class="mb-4">
+                <h3 class="fw-bold mb-3">Relevant Documents</h3>
+                <ul class="list-group">
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Rental Agreement
+                        {% if prop.agreement_doc %}
+                        <a href="{{ url_for('static', filename=prop.agreement_doc) }}"
+                           class="btn btn-outline-success btn-sm" download>
+                            <i class="bi bi-download me-1"></i>Download
+                        </a>
+                        {% else %}
+                        <span class="text-muted small">Not available</span>
+                        {% endif %}
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        Energy Performance Certificate
+                        {% if prop.energy_cert_doc %}
+                        <a href="{{ url_for('static', filename=prop.energy_cert_doc) }}"
+                           class="btn btn-outline-success btn-sm" download>
+                            <i class="bi bi-download me-1"></i>Download
+                        </a>
+                        {% else %}
+                        <span class="text-muted small">Not available</span>
+                        {% endif %}
+                    </li>
+                </ul>
+            </section>
+
+            <!-- ============================================================ -->
+            <!-- TENANT-ONLY INTERACTION FORMS                                 -->
+            <!-- ============================================================ -->
+            {% if current_user.is_authenticated and current_user.is_tenant %}
+
+            <hr class="my-4">
+            <h3 class="fw-bold mb-4">Tenant Actions</h3>
+
+            <!-- Bookmark form -->
+            <section class="mb-4">
+                <h5 class="fw-semibold mb-3">
+                    <i class="bi bi-bookmark-heart me-2 text-success"></i>
+                    {% if existing_bookmark %}Edit Bookmark Note{% else %}Save This Property{% endif %}
+                </h5>
+                <form method="POST"
+                      action="{{ url_for('main.toggle_bookmark', property_id=prop.id) }}">
+                    {{ bookmark_form.hidden_tag() }}
+                    <div class="mb-2">
+                        {{ bookmark_form.personal_note(class='form-control',
+                           rows=3,
+                           placeholder='Add a personal note (e.g. check pet policy, inspect Saturday)') }}
+                    </div>
+                    <button type="submit" class="btn btn-outline-success btn-sm">
+                        <i class="bi bi-bookmark-check me-1"></i>
+                        {{ 'Update Note' if existing_bookmark else 'Bookmark Property' }}
+                    </button>
+                </form>
+            </section>
+
+            <!-- Enquiry form -->
+            <section class="mb-4">
+                <h5 class="fw-semibold mb-3">
+                    <i class="bi bi-chat-left-text me-2 text-success"></i>Send an Enquiry
+                </h5>
+                <form method="POST"
+                      action="{{ url_for('main.submit_enquiry', property_id=prop.id) }}">
+                    {{ enquiry_form.hidden_tag() }}
+                    <div class="mb-2">
+                        {{ enquiry_form.message(class='form-control', rows=4,
+                           placeholder='Ask a question about this property...') }}
+                        {% for error in enquiry_form.message.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    {{ enquiry_form.submit(class='btn btn-success btn-sm') }}
+                </form>
+            </section>
+
+            <!-- Offer / application form -->
+            <section class="mb-4">
+                <h5 class="fw-semibold mb-3">
+                    <i class="bi bi-file-earmark-text me-2 text-success"></i>Submit an Offer / Application
+                </h5>
+                <form id="offerForm" method="POST"
+                      action="{{ url_for('main.submit_offer', property_id=prop.id) }}">
+                    {{ offer_form.hidden_tag() }}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Proposed Weekly Rent ($)</label>
+                            {{ offer_form.proposed_rent(class='form-control',
+                               placeholder='e.g. 750') }}
+                            {% for error in offer_form.proposed_rent.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Preferred Move-in Date</label>
+                            {{ offer_form.move_in_date(class='form-control') }}
+                            {% for error in offer_form.move_in_date.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Message (optional)</label>
+                            {# FIX: use double quotes around placeholder so the apostrophe in "you'd" doesn't break Jinja2 #}
+                            {{ offer_form.message(class='form-control', rows=3,
+                               placeholder="Anything you'd like the landlord to know...") }}
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        {{ offer_form.submit(class='btn btn-success btn-sm') }}
+                    </div>
+                </form>
+            </section>
+
+            <!-- Inspection request form -->
+            <section class="mb-4">
+                <h5 class="fw-semibold mb-3">
+                    <i class="bi bi-calendar-event me-2 text-success"></i>Request an Inspection
+                </h5>
+                <form method="POST"
+                      action="{{ url_for('main.submit_inspection', property_id=prop.id) }}">
+                    {{ inspection_form.hidden_tag() }}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Preferred Date</label>
+                            {{ inspection_form.preferred_date(class='form-control') }}
+                            {% for error in inspection_form.preferred_date.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Notes / Time Preference</label>
+                            {{ inspection_form.message(class='form-control',
+                               placeholder='e.g. Saturday morning preferred') }}
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        {{ inspection_form.submit(class='btn btn-outline-success btn-sm') }}
+                    </div>
+                </form>
+            </section>
+
+            {% elif not current_user.is_authenticated %}
+            <!-- Prompt unauthenticated users to log in -->
+            <div class="alert alert-info mt-4">
+                <i class="bi bi-info-circle me-2"></i>
+                <a href="{{ url_for('main.login') }}">Log in</a> or
+                <a href="{{ url_for('main.register') }}">register</a>
+                as a tenant to bookmark, enquire, or apply for this property.
+            </div>
+            {% endif %}
+
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- RIGHT COLUMN: Price sidebar                                -->
+        <!-- ========================================================= -->
+        <div class="col-lg-4">
+            <div class="card p-4 sticky-top" style="top: 5rem;">
+                <h2 class="text-success fw-bold mb-1">${{ prop.price_per_week }}/week</h2>
+                <p class="text-muted small mb-3">
+                    {% if prop.availability %}
+                        Available from {{ prop.availability.strftime('%d %B %Y') }}
+                    {% else %}
+                        Contact landlord for availability
+                    {% endif %}
+                </p>
+
+                <div class="mb-3">
+                    <p class="mb-1"><strong>Type:</strong> {{ prop.property_type or 'N/A' }}</p>
+                    <p class="mb-1"><strong>Lease:</strong> {{ prop.lease_term or 'Negotiable' }}</p>
+                    <p class="mb-1"><strong>Pets:</strong> {{ 'Allowed' if prop.pets_allowed else 'Not allowed' }}</p>
+                    <p class="mb-0">
+                        <strong>Listed by:</strong> {{ prop.landlord.full_name }}
+                    </p>
+                </div>
+
+                {% if current_user.is_authenticated and current_user.is_tenant %}
+                {# FIX: use href="#offerForm" to scroll to the offer form on this page
+                   instead of routing to submit_offer (which only handles POST). #}
+                <a href="#offerForm"
+                   class="btn btn-success w-100 mb-2">
+                    Apply Now
+                </a>
+                {% else %}
+                <a href="{{ url_for('main.login') }}" class="btn btn-success w-100 mb-2">
+                    Login to Apply
+                </a>
+                {% endif %}
+
+                <a href="{{ url_for('main.index') }}" class="btn btn-outline-success w-100">
+                    <i class="bi bi-arrow-left me-1"></i>Back to Listings
+                </a>
+            </div>
+        </div>
+
+    </div>
+</main>
+{% endblock %}

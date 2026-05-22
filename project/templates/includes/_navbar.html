@@ -1,0 +1,78 @@
+{# _navbar.html
+   Navbar extracted from Project 1 static HTML.
+   Jinja2 dynamic content added:
+   - Role-based link visibility
+   - Active link highlighting using request.endpoint
+   - Login/logout and user name display
+#}
+<nav class="navbar navbar-expand-lg bg-light sticky-top">
+    <div class="container">
+
+        <!-- Brand / logo -->
+        <a class="navbar-brand fw-bold" href="{{ url_for('main.index') }}">Eco-Nest</a>
+
+        <!-- Mobile hamburger toggle -->
+        <button class="navbar-toggler" type="button"
+                data-bs-toggle="collapse" data-bs-target="#navbarMain"
+                aria-controls="navbarMain" aria-expanded="false"
+                aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarMain">
+
+            <!-- Left links -->
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}"
+                       href="{{ url_for('main.index') }}">Home</a>
+                </li>
+
+                {# My Listings: visible to landlords and admins only #}
+                {% if current_user.is_authenticated and current_user.role in ('landlord', 'admin') %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint and 'listing' in request.endpoint %}active{% endif %}"
+                       href="{{ url_for('main.property_listings') }}">My Listings</a>
+                </li>
+                {% endif %}
+
+                {# Saved Homes: visible to tenants only #}
+                {% if current_user.is_authenticated and current_user.role == 'tenant' %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'main.bookmarks' %}active{% endif %}"
+                       href="{{ url_for('main.bookmarks') }}">Saved Homes</a>
+                </li>
+                {% endif %}
+
+                {# Admin panel link: admin only #}
+                {% if current_user.is_authenticated and current_user.role == 'admin' %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint and 'admin' in request.endpoint %}active{% endif %}"
+                       href="{{ url_for('main.admin_users') }}">
+                        <i class="bi bi-shield-lock me-1"></i>Admin
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+
+            <!-- Right side: auth controls -->
+            <div class="d-flex align-items-center gap-3">
+                {% if current_user.is_authenticated %}
+                    <span class="text-muted small">
+                        <i class="bi bi-person-circle me-1"></i>
+                        {{ current_user.full_name }}
+                        <span class="badge bg-secondary ms-1">{{ current_user.role | capitalize }}</span>
+                    </span>
+                    <a href="{{ url_for('main.logout') }}"
+                       class="btn btn-outline-success btn-sm">Logout</a>
+                {% else %}
+                    <a href="{{ url_for('main.login') }}"
+                       class="text-dark text-decoration-none fw-500">Login</a>
+                    <a href="{{ url_for('main.register') }}"
+                       class="btn btn-success btn-sm">Sign Up</a>
+                {% endif %}
+            </div>
+
+        </div>
+    </div>
+</nav>

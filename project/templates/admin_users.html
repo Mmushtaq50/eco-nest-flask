@@ -1,0 +1,148 @@
+{# admin_users.html
+   Admin-only user management page at /admin/users.
+
+   BUG FIX — Modal misalignment:
+   The delete confirmation modals were nested INSIDE <tr> table rows,
+   which is invalid HTML. Browsers auto-fix broken table HTML by ejecting
+   the <div> modals outside the table, causing unpredictable layout shifts.
+   FIX: Collect all modals in a separate <div> block AFTER the </table>,
+   completely outside the table DOM tree. Bootstrap JS finds modals by ID
+   regardless of where they live in the DOM.
+#}
+{% extends 'base.html' %}
+
+{% block title %}Manage Users{% endblock %}
+
+{% block content %}
+<header class="container mt-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h1 class="h3 fw-bold mb-1">
+                <i class="bi bi-people me-2 text-success"></i>User Management
+            </h1>
+            <p class="text-muted small mb-0">{{ users | length }} registered user{{ 's' if users | length != 1 }}.</p>
+        </div>
+        <a href="{{ url_for('main.admin_add_user') }}" class="btn btn-success">
+            <i class="bi bi-person-plus me-1"></i>Add User
+        </a>
+    </div>
+</header>
+
+<main class="container mb-5">
+    <div class="card p-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Role</th>
+                        <th>Joined</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                    <tr {% if user.id == current_user.id %}class="table-success"{% endif %}>
+                        <td class="fw-semibold">{{ user.full_name }}</td>
+                        <td>{{ user.email }}</td>
+                        <td>{{ user.phone or '–' }}</td>
+                        <td>
+                            <span class="badge
+                                {% if user.role == 'admin' %}bg-danger
+                                {% elif user.role == 'landlord' %}bg-warning text-dark
+                                {% else %}bg-secondary{% endif %}">
+                                {{ user.role | capitalize }}
+                            </span>
+                        </td>
+                        <td class="small text-muted">{{ user.created_at.strftime('%d %b %Y') }}</td>
+                        <td>
+                            <div class="d-flex gap-2">
+                                <!-- Edit user -->
+                                <a href="{{ url_for('main.admin_edit_user', user_id=user.id) }}"
+                                   class="btn btn-outline-success btn-sm"
+                                   title="Edit user">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+
+                                {% if user.id != current_user.id %}
+                                <!-- Delete: triggers modal by ID -->
+                                <button type="button"
+                                        class="btn btn-outline-danger btn-sm"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#deleteUserModal{{ user.id }}"
+                                        title="Delete user">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                                {% else %}
+                                <!-- Cannot delete your own account -->
+                                <button type="button"
+                                        class="btn btn-outline-secondary btn-sm"
+                                        disabled
+                                        title="You cannot delete your own account">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <!-- END table — modals are placed BELOW the table, outside <table> DOM -->
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- DELETE CONFIRMATION MODALS                                         -->
+    <!-- IMPORTANT: Must be OUTSIDE the <table> element.                   -->
+    <!-- Placing <div> modals inside <tr>/<td> is invalid HTML and causes  -->
+    <!-- browsers to eject the divs, breaking the layout.                  -->
+    <!-- Bootstrap finds modals by data-bs-target ID regardless of position.-->
+    <!-- ================================================================ -->
+    {% for user in users %}
+    {% if user.id != current_user.id %}
+    <div class="modal fade"
+         id="deleteUserModal{{ user.id }}"
+         tabindex="-1"
+         aria-labelledby="deleteUserLabel{{ user.id }}"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteUserLabel{{ user.id }}">
+                        <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Confirm Delete
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-1">
+                        Are you sure you want to delete
+                        <strong>{{ user.full_name }}</strong>?
+                    </p>
+                    <p class="text-muted small mb-0">
+                        Email: {{ user.email }}<br>
+                        Role: {{ user.role | capitalize }}<br>
+                        This action <strong>cannot be undone</strong>.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <form method="POST"
+                          action="{{ url_for('main.admin_delete_user', user_id=user.id) }}"
+                          class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-danger">
+                            <i class="bi bi-trash me-1"></i>Delete
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% endfor %}
+
+</main>
+{% endblock %}

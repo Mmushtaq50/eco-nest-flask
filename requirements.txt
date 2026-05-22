@@ -1,0 +1,27 @@
+# requirements.txt — Eco-Nest Project 3
+# Install with:  pip install -r requirements.txt
+#
+# NOTE ON DATABASE DRIVER:
+#   Flask-SQLAlchemy is the ORM (permitted — it is a Flask extension, not a
+#   raw MySQL driver).  The underlying MySQL driver is PyMySQL (pure-Python,
+#   no system libraries required).  If your marker requires flask-mysqldb
+#   instead, see the RAW MYSQL section in __init__.py.
+#
+# Core
+Flask==3.0.3
+Flask-Login==0.6.3
+Flask-WTF==1.2.1
+WTForms==3.1.2
+Flask-SQLAlchemy==3.1.1
+
+# MySQL driver (pure Python — no build tools needed)
+PyMySQL==1.1.1
+
+# Alternatively, use mysqlclient (faster, but needs libmysqlclient-dev):
+# mysqlclient==2.2.4
+
+# Forms & validation
+email-validator==2.1.1
+
+# Password hashing (included in Werkzeug, listed explicitly)
+Werkzeug==3.0.3

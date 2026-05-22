@@ -1,0 +1,25 @@
+{# error.html
+   Custom error page for 404, 403, and 500 errors.
+   Receives: code (int), message (str)
+#}
+{% extends 'base.html' %}
+
+{% block title %}Error {{ code }}{% endblock %}
+
+{% block content %}
+<main class="container py-5 text-center">
+    <div class="py-5">
+        <p class="display-1 fw-bold text-success">{{ code }}</p>
+        <h2 class="fw-bold mb-3">
+            {% if code == 404 %}Page Not Found
+            {% elif code == 403 %}Access Forbidden
+            {% else %}Something Went Wrong
+            {% endif %}
+        </h2>
+        <p class="text-muted mb-4">{{ message }}</p>
+        <a href="{{ url_for('main.index') }}" class="btn btn-success">
+            <i class="bi bi-house me-1"></i>Back to Home
+        </a>
+    </div>
+</main>
+{% endblock %}

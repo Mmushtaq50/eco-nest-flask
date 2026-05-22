@@ -1,0 +1,27 @@
+{# _footer.html
+   Footer extracted from Project 1.
+   Preserved original layout with minor Jinja2 additions.
+#}
+<footer class="mt-5">
+    <div class="container">
+        <div class="row gy-3">
+            <div class="col-md-4">
+                <p class="fw-bold text-success mb-1">Eco-Nest</p>
+                <p class="small text-muted mb-0">Connecting tenants with sustainable, eco-friendly rental properties across Australia.</p>
+            </div>
+            <div class="col-md-4">
+                <p class="fw-semibold mb-1">Quick Links</p>
+                <ul class="list-unstyled small">
+                    <li><a href="{{ url_for('main.index') }}" class="text-muted text-decoration-none">Browse Properties</a></li>
+                    {% if not current_user.is_authenticated %}
+                    <li><a href="{{ url_for('main.register') }}" class="text-muted text-decoration-none">Sign Up</a></li>
+                    <li><a href="{{ url_for('main.login') }}" class="text-muted text-decoration-none">Login</a></li>
+                    {% endif %}
+                </ul>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <p class="small text-muted mb-0">&copy; {{ 2026 }} Eco-Nest Sustainable Rentals. All rights reserved.</p>
+            </div>
+        </div>
+    </div>
+</footer>
